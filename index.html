@@ -1,0 +1,316 @@
+<!doctype html><html lang="en" style="background:#0B1B34"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0B1B34">
+<title>Digital Service</title><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+html,body{overscroll-behavior-y:none}
+body{margin:0;background:#0B1B34;color:#fff;font:15px/1.5 Poppins,sans-serif}
+main{max-width:560px;margin:auto;padding:16px 16px 100px}
+.err{color:#FCA5A5;margin:4px 0 10px}.err:empty{display:none}
+h1{font-size:30px;line-height:1.25}a,.link{color:#38BDF8}
+button,.btn{background:#38BDF8;color:#0B1B34;border:0;border-radius:6px;padding:10px 14px;font:600 14px Poppins,sans-serif;margin:4px 4px 4px 0;text-decoration:none;display:inline-block}
+input,select,textarea{display:block;box-sizing:border-box;width:100%;background:#111827;color:#fff;border:1px solid #456;border-radius:6px;padding:10px;margin:4px 0 12px;font:inherit;color-scheme:dark}
+input[type=radio],input[type=checkbox]{display:inline;width:auto;margin-right:8px}
+details,article{border-bottom:1px solid #334;padding:12px 0}summary{font-weight:600}
+.box{border:1px solid #38BDF8;border-radius:6px;padding:10px}img{max-width:100%}.samples img{height:120px;margin-right:8px}
+nav{position:sticky;top:0;background:#0B1B34;display:flex;gap:6px;padding:8px 0;z-index:2}nav button{flex:1;margin:0;background:#17294A;color:#fff}nav button.on{background:#38BDF8;color:#0B1B34}
+details,article{background:#132443;border:1px solid #2B3F66;border-radius:10px;padding:14px;margin:10px 0}article h3{margin:8px 0}label{display:block}.sec{border-top:1px solid #456;margin-top:10px;padding-top:8px}
+.tag{display:inline-block;background:#FBBF24;color:#111827;border-radius:20px;padding:2px 10px;font-weight:700}
+.slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px}.slides p{flex:0 0 88%;scroll-snap-align:start}
+</style></head><body><div id="splash"><div class="logo">DS</div><p>Digital Service</p></div>
+<style>#splash{position:fixed;inset:0;z-index:99;background:#0B1B34;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 20px system-ui,sans-serif;transition:opacity .3s}
+#splash .logo{width:120px;height:120px;border-radius:50%;background:#F5B81C;color:#0B1B34;font-size:52px;display:flex;align-items:center;justify-content:center;animation:pop .6s ease-out,pulse 1.2s .6s ease-in-out infinite}
+@keyframes pop{from{transform:scale(0)}}@keyframes pulse{50%{transform:scale(1.08);box-shadow:0 0 0 14px #F5B81C33}}</style>
+<script>(()=>{const s=document.getElementById('splash'),t=Date.now(),hide=()=>setTimeout(()=>{s.style.opacity=0;setTimeout(()=>s.remove(),300)},Math.max(0,1200-(Date.now()-t)));
+const w=setInterval(()=>{const a=document.getElementById('app');if((a&&!a.textContent.startsWith('Loading'))||Date.now()-t>8000){clearInterval(w);hide()}},100)})()</script>
+<main id="app">Loading…</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())
+const CAP = window.Capacitor && window.Capacitor.Plugins || {}
+const db = supabase.createClient('https://qqfhejwnutpkwshvaaym.supabase.co', 'sb_publishable_-UJo2a0NxieZgnvMQfREkQ_R2K0CwTN',
+  NATIVE ? { auth: { flowType: 'pkce', detectSessionInUrl: false } } : undefined)
+const app = document.getElementById('app')
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
+const nice = t => esc(t).replace(/_/g, ' ')
+let user, S, services = [], stars = {}, coupon
+const off = amount => coupon && amount >= coupon.min_total ? Math.floor(amount * coupon.percent / 100) : 0
+const etaText = urgent => urgent ? '1–2 days' : '3–4 days'
+const etaDate = o => { const d = new Date(o.created_at); d.setDate(d.getDate() + (o.price_snapshot.urgent_fee > 0 ? 2 : 4)); return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }) }
+
+const signIn = async () => {
+  if (!NATIVE) return db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } })
+  const { data, error } = await db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: 'in.digitalservice.shop://auth', skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } } })
+  if (error) return alert(error.message)
+  CAP.Browser.open({ url: data.url })
+}
+const signOut = async () => { await db.auth.signOut({ scope: 'local' }); location.replace('/') }
+const pic = path => db.storage.from('catalog').getPublicUrl(path).data.publicUrl
+
+async function upload(bucket, file) {
+  if (file.size > 5e6) throw Error('Each file must be under 5 MB')
+  const path = user.id + '/' + crypto.randomUUID() + '.' + file.name.split('.').pop()
+  const { error } = await db.storage.from(bucket).upload(path, file)
+  if (error) throw error
+  return path
+}
+const header = tab => `<p>${S.shop_open ? '🟢 Shop open' : '⚪ Shop closed'}</p><nav>
+  <button class="${tab === 'home' ? 'on' : ''}" onclick="home()">🏠 Services</button>${user ? `<button class="${tab === 'orders' ? 'on' : ''}" onclick="orders()">📦 My orders</button>` : '<button onclick="signIn()">Sign in with Google</button>'}</nav>`
+const bottom = () => user ? '<p>' + bell() + '<button onclick="signOut()">Sign out</button></p>' : ''
+const words = { pending: '🆕 Order placed', payment_verified: '✅ Payment verified', in_progress: '🎨 In progress', assigned: '🛵 Rider assigned', picked_up: '📦 Picked up', out_for_delivery: '🚚 Out for delivery', delivered: '✔️ Delivered', cancelled: '❌ Cancelled', unpaid: 'Not paid', submitted: 'Being checked', paid: 'Paid', rejected: 'Rejected, pay again' }
+
+const blocked = s => ({ out: 'Out of stock', na: 'Not available' })[s.stock]
+function home() {
+  app.innerHTML = header('home') + `<h1>Covers, posters, banners and typed notes</h1>
+  ${S.banner ? `<div class="slides">${S.banner.split('|').map(t => t.trim()).filter(Boolean).map(t => t.startsWith('https://') ? `<img src="${esc(t)}" alt="Offer">` : `<p class="box">${esc(t)}</p>`).join('')}</div>` : ''}
+  <input type="search" placeholder="🔍 Search services" aria-label="Search services" oninput="find(this.value)">` +
+  services.map((s, i) => {
+    const v = s.variants.filter(x => x.is_active)
+    if (!v.length) return ''
+    return `<details data-id="${s.id}" data-n="${esc((s.name + ' ' + v.map(x => x.name).join(' ')).toLowerCase())}"><summary>${esc(s.name)} ${stars[s.name] ? `⭐ ${stars[s.name].avg} (${stars[s.name].n})` : ''} ${blocked(s) ? `<span class="tag">${blocked(s)}</span>` : ''} <span class="link">from ₹${Math.min(...v.map(x => x.offer_price ?? x.base_price))}</span></summary>
+    <p>${esc(s.description)} ${esc(s.format)}<br>🚚 Estimated delivery: ${etaText(false)} (urgent ${etaText(true)})</p>
+    ${v.map(x => `<div>${esc(x.name)}, ${esc(x.size)}: ₹${x.offer_price ?? x.base_price}</div>`).join('')}
+    <div class="samples">${s.service_images.filter(x => x.is_active).map(x => `<a href="${esc(pic(x.path))}" target="_blank"><img src="${esc(pic(x.path))}" alt="Sample"></a>`).join('')}</div>
+    ${S.shop_open && !blocked(s) ? `<button onclick="orderForm(${i})">Order this</button>` : ''}</details>`
+  }).join('') +
+  `<h3>Questions</h3><p>Estimated delivery: 3–4 days, urgent 1–2 days. Ask about changes before you order.</p>
+  <p>${S.whatsapp ? `<a href="https://wa.me/${esc(S.whatsapp.replace(/\D/g, ''))}">WhatsApp</a> ` : ''}${S.instagram ? `<a href="https://instagram.com/${esc(S.instagram.replace('@', ''))}">Instagram</a>` : ''}</p>` + bottom()
+}
+
+const find = q => document.querySelectorAll('details[data-n]').forEach(d => d.hidden = !d.dataset.n.includes(q.trim().toLowerCase()))
+
+function orderForm(i) {
+  coupon = null
+  if (!user) return signIn()
+  const s = services[i]
+  if (blocked(s)) return alert(blocked(s))
+  const modes = [S.cod_on && !s.digital_only && ['cod', 'Cash on delivery'], S.upi_on && ['upi', 'Pay by UPI']].filter(Boolean)
+  if (!modes.length) return alert('This service can’t be ordered right now.')
+  app.innerHTML = header() + `<h2>${esc(s.name)}</h2><form id="f">
+  <label>Option<select name="v">${s.variants.filter(x => x.is_active).map(x => `<option value="${x.id}">${esc(x.name)}, ${esc(x.size)}, ₹${x.offer_price ?? x.base_price} (urgent +₹${x.urgent_fee})</option>`).join('')}</select></label>
+  <p><label><input type="checkbox" name="urgent">Urgent</label></p>
+  <label>Quantity<input type="number" name="qty" value="1" min="1" max="50" required></label>
+  <label>Quality<select name="quality"><option value="standard">Standard</option><option value="premium">Premium design (+₹30 each)</option></select></label>
+  <label>Topic and notes<textarea name="notes" required></textarea></label>
+  <label>Photos or pages (up to 5)<input type="file" name="refs" multiple accept="image/*,application/pdf"></label>
+  <label>Your name<input name="name" required></label>
+  <label>Mobile number<input name="phone" inputmode="numeric" required></label><p class="err" id="pe" role="alert"></p>
+  ${s.digital_only ? '' : '<label>Delivery address<textarea name="address" required></textarea></label>'}
+  ${modes.map((m, n) => `<p><label><input type="radio" name="mode" value="${m[0]}" ${n ? '' : 'checked'}>${m[1]}</label></p>`).join('')}
+  ${S.cod_fee ? `<p>Cash on delivery adds ₹${S.cod_fee}.</p>` : ''}
+  <p>🚚 Estimated delivery: <b id="eta"></b></p>
+  <label>Coupon code<input name="code" autocapitalize="characters"></label><button type="button" id="ap">Apply coupon</button>
+  <p class="box" id="tot"></p><p class="err" id="fe" role="alert"></p><button>Place order</button></form>`
+  const total = () => {
+    const d = new FormData(f), x = s.variants.find(y => y.id === d.get('v'))
+    const one = (x.offer_price ?? x.base_price) + (d.has('urgent') ? x.urgent_fee : 0) + (d.get('quality') === 'premium' ? 30 : 0)
+    eta.textContent = etaText(d.has('urgent'))
+    f.querySelector('button:not([type])').textContent = d.get('mode') === 'upi' ? 'Proceed to UPI Payment' : 'Place order'
+    const sum = one * Math.max(1, +d.get('qty') || 1), less = off(sum)
+    tot.textContent = 'Total: ₹' + (sum - less + (d.get('mode') === 'cod' ? S.cod_fee : 0)) + (less ? ` (coupon saved ₹${less})` : coupon ? ` (coupon needs ₹${coupon.min_total} or more)` : '')
+  }
+  f.oninput = f.onchange = e => { total(); fe.textContent = ''; if (e.target.name === 'phone') pe.textContent = ''; if (e.target.name === 'code' && coupon) { coupon = null; total() } }
+  ap.onclick = async () => {
+    const code = f.elements.code.value.trim().toUpperCase()
+    const { data } = await db.rpc('check_coupon', { p_code: code })
+    coupon = data ? { ...data, code } : null
+    total()
+    fe.textContent = coupon ? '' : 'This coupon is not valid'
+  }
+  total()
+  scrollTo(0, 0)
+  f.onsubmit = async e => {
+    e.preventDefault()
+    const d = new FormData(f), btn = f.querySelector('button:not([type])')
+    fe.textContent = pe.textContent = ''
+    if (!/^[6-9][0-9]{9}$/.test(d.get('phone'))) { pe.textContent = 'Enter a valid 10-digit mobile number starting with 6–9'; return f.elements.phone.focus() }
+    if (d.get('code').trim() && !coupon) return fe.textContent = 'Tap Apply coupon, or clear the code'
+    if (d.get('mode') === 'upi') return toPay(s, d, btn)
+    btn.disabled = true
+    try {
+      const files = [...f.elements.refs.files]
+      if (files.length > 5) throw Error('Choose up to 5 files')
+      const refs = await Promise.all(files.map(x => upload('uploads', x)))
+      const base = { p_qty: +d.get('qty'), p_quality: d.get('quality'), p_variant: d.get('v'), p_urgent: d.has('urgent'),
+        p_notes: d.get('notes'), p_name: d.get('name'), p_phone: d.get('phone'), p_address: d.get('address'), p_refs: refs }
+      const { error } = coupon ? await db.rpc('place_order_coupon', { ...base, p_coupon: coupon.code, p_utr: null, p_shot: null })
+        : await db.rpc('place_order_qty', { ...base, p_mode: 'cod', p_deadline: null })
+      if (error) throw error
+      push({ action: 'order' }).catch(console.error)
+      orders()
+    } catch (err) { alert(err.message); btn.disabled = false }
+  }
+}
+
+async function orders(quiet) {
+  if (!quiet) app.innerHTML = header('orders') + '<p>Loading orders…</p>'
+  const { data, error } = await db.from('orders').select('*, order_pins(pin, used_at)').eq('customer_id', user.id).order('created_at', { ascending: false })
+  if (quiet && (error || !document.getElementById('ol'))) return
+  if (error) return app.innerHTML = header('orders') + '<p>Orders couldn’t load. Tap My orders to try again.</p>'
+  app.innerHTML = header('orders') + '<i id="ol"></i>' + (data.length ? '' : '<p>No orders yet.</p>') + data.map(o => {
+    const p = o.price_snapshot, pin = o.order_pins
+    return `<article><span class="tag">${words[o.status] || nice(o.status)}</span>
+    <h3>${esc(p.service)}: ${esc(p.variant)}</h3>Quantity ${p.quantity || 1}, ${esc(p.quality || 'standard')}<br>${p.discount ? `🎟️ ${esc(p.coupon)}: ₹${p.discount} off<br>` : ''}
+    💰 <b>₹${o.total}</b> ${o.mode === 'cod' ? 'Cash on delivery' : 'UPI'} (${words[o.payment_status] || nice(o.payment_status)})
+    ${['delivered', 'cancelled'].includes(o.status) ? '' : `<br>🚚 Estimated delivery: <b>${etaDate(o)}</b>`}<br><small>Order ${o.id.slice(0, 8)}</small>
+    ${pin && !pin.used_at && o.status !== 'cancelled' ? `<p class="box">Special PIN <b style="font-size:24px">${esc(pin.pin)}</b><br>Share only during payment/handover.</p>` : ''}
+    ${o.mode === 'upi' && o.status !== 'cancelled' && ['unpaid', 'rejected'].includes(o.payment_status) ? `<br><button onclick="pay('${o.id}',${o.total})">Pay now</button>` : ''}
+    ${p.digital ? `<br><button onclick="file('${o.id}','preview')">View preview</button>${o.payment_status === 'paid' ? `<button onclick="file('${o.id}','final')">Download HD</button>` : ''}` : ''}
+    ${S.reviews_on && o.status === 'delivered' ? `<br>Rate: ${[1,2,3,4,5].map(n => `<button onclick="rate('${o.id}',${n})">${n}★</button>`).join('')}` : ''}</article>`
+  }).join('') + bottom()
+}
+
+const sent = new Map()
+const once = async (bucket, file) => { if (!sent.has(file)) sent.set(file, await upload(bucket, file)); return sent.get(file) }
+
+async function toPay(s, d, btn) {
+  const form = f, files = [...form.elements.refs.files]
+  btn.disabled = true
+  try {
+    if (!d.get('name').trim()) throw Error('Enter your name')
+    if (!d.get('notes').trim()) throw Error('Enter the topic and notes')
+    if (!s.digital_only && !d.get('address').trim()) throw Error('Enter a delivery address')
+    const qty = +d.get('qty')
+    if (!Number.isInteger(qty) || qty < 1 || qty > 50) throw Error('Quantity must be 1 to 50')
+    if (files.length > 5) throw Error('Choose up to 5 files')
+    if (files.some(x => x.size > 5e6)) throw Error('Each file must be under 5 MB')
+    const [st, va, pend] = await Promise.all([
+      db.from('settings').select('*').single(),
+      db.from('variants').select('*').eq('id', d.get('v')).single(),
+      db.from('orders').select('id').eq('customer_id', user.id).eq('status', 'pending')])
+    if (st.error || va.error || pend.error) throw Error('Couldn’t check the shop. Check your internet and try again.')
+    S = st.data
+    const x = va.data
+    if (!S.shop_open) throw Error('The shop is closed')
+    if (!S.upi_on || !S.upi_id) throw Error('UPI payment is paused.')
+    if (!x.is_active) throw Error('This option is no longer available')
+    if (pend.data.length >= 5) throw Error('You already have 5 pending orders')
+    const base = (x.offer_price ?? x.base_price) + (d.has('urgent') ? x.urgent_fee : 0)
+    if (base < (S.min_order || 0)) throw Error('Order is below the minimum value')
+    if (!form.isConnected) return
+    const full = (base + (d.get('quality') === 'premium' ? 30 : 0)) * qty, amount = full - off(full)
+    const box = document.createElement('div')
+    form.hidden = true; form.after(box)
+    payView(box, amount, 'Digital Service order', async (utr, file) => {
+      const refs = await Promise.all(files.map(y => once('uploads', y)))
+      const shot = await once('payments', file)
+      const args = { p_qty: qty, p_quality: d.get('quality'), p_variant: d.get('v'), p_urgent: d.has('urgent'),
+        p_notes: d.get('notes'), p_name: d.get('name'), p_phone: d.get('phone'), p_address: d.get('address'), p_refs: refs, p_utr: utr, p_shot: shot }
+      const { error } = coupon ? await db.rpc('place_order_coupon', { ...args, p_coupon: coupon.code }) : await db.rpc('place_order_upi', args)
+      if (error) throw error
+      push({ action: 'order' }).catch(console.error)
+    }, () => { box.remove(); form.hidden = false })
+  } catch (err) { fe.textContent = err.message }
+  finally { btn.disabled = false }
+}
+
+function payView(box, total, note, send, back) {
+  const link = `upi://pay?pa=${S.upi_id}&pn=${encodeURIComponent(S.payee_name || '')}&am=${total}&cu=INR&tn=${encodeURIComponent(note)}`
+  box.innerHTML = `${back ? '<button type="button" id="bk">← Back / Edit order</button>' : ''}<h2>Pay ₹${total}</h2><a class="btn" href="${esc(link)}">Open UPI app</a>
+  <p>If it doesn’t open, scan this QR from another phone or copy the details.</p><div id="qr" style="background:#fff;padding:12px;width:200px"></div>
+  <p>UPI ID: <b>${esc(S.upi_id)}</b></p><button id="c1">Copy UPI ID</button><button id="c2">Copy amount</button>
+  <form id="pf"><label>12-digit UTR number<input name="utr" inputmode="numeric" required></label>
+  <label>Payment screenshot<input type="file" name="shot" accept="image/*" required></label><p class="err" id="perr" role="alert"></p><button>Submit payment proof</button></form>`
+  scrollTo(0, 0)
+  new QRCode(qr, { text: link, width: 200, height: 200 })
+  c1.onclick = () => navigator.clipboard.writeText(S.upi_id)
+  c2.onclick = () => navigator.clipboard.writeText(String(total))
+  if (back) bk.onclick = back
+  pf.onsubmit = async e => {
+    e.preventDefault()
+    const form = e.target, btn = form.querySelector('button'), msg = form.querySelector('.err'), utr = form.elements.utr.value.trim()
+    msg.textContent = ''
+    if (!/^[0-9]{12}$/.test(utr)) return msg.textContent = 'The UTR must be 12 digits'
+    btn.disabled = true; btn.textContent = 'Submitting…'
+    if (back) bk.disabled = true
+    try {
+      await send(utr, form.elements.shot.files[0])
+      if (form.isConnected) orders()
+    } catch (err) { msg.textContent = err.message; btn.disabled = false; btn.textContent = 'Submit payment proof'; if (back) bk.disabled = false }
+  }
+}
+
+function pay(id, total) {
+  if (!S.upi_on || !S.upi_id) return alert('UPI payment is paused.')
+  app.innerHTML = header() + '<div id="pb"></div>'
+  payView(pb, total, id.slice(0, 8), async (utr, file) => {
+    const shot = await once('payments', file)
+    const { error } = await db.rpc('submit_payment', { p_order: id, p_utr: utr, p_shot: shot })
+    if (error) throw error
+  })
+}
+
+async function file(id, kind) {
+  const b = db.storage.from('deliverables')
+  const { data } = await b.list(id + '/' + kind)
+  if (!data?.length) return alert('The file isn’t ready yet.')
+  const name = data.sort((x, y) => y.updated_at.localeCompare(x.updated_at))[0].name
+  const r = await b.createSignedUrl(`${id}/${kind}/${name}`, 120, kind === 'final' ? { download: name } : undefined)
+  if (r.data) NATIVE ? CAP.Browser.open({ url: r.data.signedUrl }) : location.href = r.data.signedUrl
+}
+async function rate(id, rating) {
+  const { error } = await db.from('reviews').insert({ order_id: id, rating })
+  alert(error ? 'This order already has a rating.' : 'Thanks for rating.')
+}
+
+async function push(body) {
+  const { data, error } = await db.functions.invoke('push', { body })
+  if (error) throw error
+  return data
+}
+async function enablePush(app) {
+  try {
+    if (NATIVE || !user || window.Notification?.permission !== 'granted') return
+    const reg = await navigator.serviceWorker.ready
+    const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: (await push({ action: 'key' })).key })
+    await push({ action: 'sub', app: app, sub: sub.toJSON() })
+  } catch (e) { console.error(e) }
+}
+const bell = () => !NATIVE && 'Notification' in window && Notification.permission === 'default' ? '<button onclick="Notification.requestPermission().then(() => { this.remove(); enablePush(\'customer\') })">🔔 Turn on alerts</button>' : ''
+const notify = async body => { if (!NATIVE && window.Notification?.permission === 'granted') (await navigator.serviceWorker.ready).showNotification('Digital Service', { body, icon: '/icon-192.png' }) }
+let seen
+async function watch() {
+  if (!user) return
+  const { data } = await db.from('orders').select('id, status, payment_status').order('created_at', { ascending: false }).limit(30)
+  if (!data) return
+  const now = new Map(data.map(o => [o.id, o.status + o.payment_status]))
+  if (seen) data.filter(o => seen.get(o.id) !== now.get(o.id)).forEach(o => notify((seen.has(o.id) ? 'Order updated: ' : 'New order: ') + words[o.status]))
+  seen = now
+}
+setInterval(watch, 30000)
+
+async function start() {
+  user = (await db.auth.getSession()).data.session?.user
+  const [a, b] = await Promise.all([
+    db.from('services').select('*, variants(*), service_images(*)').eq('is_active', true).order('name'),
+    db.from('settings').select('*').single()])
+  if (a.error || b.error) return app.textContent = 'Couldn’t load: ' + (a.error || b.error).message
+  services = a.data.filter(s => !s.deleted); S = b.data
+  const r = await db.rpc('service_ratings')
+  stars = Object.fromEntries((r.data || []).map(x => [x.service, x]))
+  home(); watch(); enablePush('customer'); go(location.hash)
+}
+function go(hash) {
+  if (hash === '#orders' && user) return orders()
+  if (!hash.startsWith('#s:')) return
+  home()
+  const el = document.querySelector(`details[data-id="${CSS.escape(hash.slice(3))}"]`)
+  if (el) { el.open = true; el.scrollIntoView() }
+}
+navigator.serviceWorker?.addEventListener('message', e => e.data.go ? go(e.data.go) : home())
+if (NATIVE) {
+  CAP.App.addListener('appUrlOpen', async ({ url }) => {
+    if (!url.startsWith('in.digitalservice.shop://auth')) return
+    try { await CAP.Browser.close() } catch (e) {}
+    const q = new URL(url).searchParams, code = q.get('code')
+    if (!code) return alert(q.get('error_description') || 'Sign-in failed. Please try again.')
+    const { error } = await db.auth.exchangeCodeForSession(code)
+    if (error) return alert(error.message)
+    location.reload()
+  })
+  CAP.App.addListener('backButton', () => document.querySelector('h1') ? CAP.App.exitApp() : home())
+}
+start()
+setInterval(() => { if (!document.hidden && document.getElementById('ol')) orders(true) }, 20000)
+</script><script>if ('serviceWorker' in navigator && !NATIVE) navigator.serviceWorker.register('/sw.js')</script></body></html>
