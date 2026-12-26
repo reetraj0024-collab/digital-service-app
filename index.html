@@ -261,11 +261,27 @@ async function push(body) {
 }
 async function enablePush(app) {
   try {
-    if (NATIVE || !user || window.Notification?.permission !== 'granted') return
+    if (!user) return
+    if (NATIVE) return await nativePush(app)
+    if (window.Notification?.permission !== 'granted') return
     const reg = await navigator.serviceWorker.ready
     const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: (await push({ action: 'key' })).key })
     await push({ action: 'sub', app: app, sub: sub.toJSON() })
   } catch (e) { console.error(e) }
+}
+async function nativePush(app) {
+  const P = CAP.PushNotifications
+  if (!P) return
+  await P.removeAllListeners()
+  await P.addListener('registration', ({ value }) => push({ action: 'sub', app, sub: { endpoint: 'https://fcm.googleapis.com/native/' + value, fcm: value } }).catch(console.error))
+  await P.addListener('registrationError', e => console.error(e))
+  await P.addListener('pushNotificationActionPerformed', ({ notification }) => {
+    const url = String(notification.data?.url || '')
+    url.includes('#') ? go(url.slice(url.indexOf('#'))) : home()
+  })
+  let p = await P.checkPermissions()
+  if (p.receive !== 'granted') p = await P.requestPermissions()
+  if (p.receive === 'granted') await P.register()
 }
 const bell = () => !NATIVE && 'Notification' in window && Notification.permission === 'default' ? '<button onclick="Notification.requestPermission().then(() => { this.remove(); enablePush(\'customer\') })">🔔 Turn on alerts</button>' : ''
 const notify = async body => { if (!NATIVE && window.Notification?.permission === 'granted') (await navigator.serviceWorker.ready).showNotification('Digital Service', { body, icon: '/icon-192.png' }) }
