@@ -32,17 +32,19 @@ jobs:
         run: |
           set -e
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6 @capacitor/browser@6
-          cat > capacitor.config.json <<'EOF'
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6 @capacitor/browser@6 @capacitor/push-notifications@6
+          cat > capacitor.config.json <<'JSON'
           {
             "appId": "in.digitalservice.shop",
             "appName": "Digital Service",
             "webDir": "www",
             "backgroundColor": "#0B1B34",
-            "server": { "androidScheme": "https" }
+            "server": { "androidScheme": "https" },
+            "plugins": { "PushNotifications": { "presentationOptions": ["alert", "sound", "badge"] } }
           }
-          EOF
+          JSON
           npx cap add android
+          cp google-services.json android/app/google-services.json
           npx cap sync android
       - name: Icon, splash and Google login return link
         run: |
@@ -52,12 +54,12 @@ jobs:
           p = 'android/app/src/main/AndroidManifest.xml'
           s = open(p).read()
           f = '''
-              <intent-filter>
-                  <action android:name="android.intent.action.VIEW" />
-                  <category android:name="android.intent.category.DEFAULT" />
-                  <category android:name="android.intent.category.BROWSABLE" />
-                  <data android:scheme="in.digitalservice.shop" android:host="auth" />
-              </intent-filter>
+          <intent-filter>
+          <action android:name="android.intent.action.VIEW" />
+          <category android:name="android.intent.category.DEFAULT" />
+          <category android:name="android.intent.category.BROWSABLE" />
+          <data android:scheme="in.digitalservice.shop" android:host="auth" />
+          </intent-filter>
           '''
           assert '</activity>' in s
           open(p, 'w').write(s.replace('</activity>', f + '</activity>', 1))
