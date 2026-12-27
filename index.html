@@ -329,4 +329,116 @@ if (NATIVE) {
 }
 start()
 setInterval(() => { if (!document.hidden && document.getElementById('ol')) orders(true) }, 20000)
-</script><script>if ('serviceWorker' in navigator && !NATIVE) navigator.serviceWorker.register('/sw.js')</script></body></html>
+</script><style>
+html,html body{background:#EEF3FA!important;color:#0B1B34}main{padding:0 14px 190px}
+.hd{background:#0B1B34;color:#fff;margin:0 -14px 12px;padding:16px;border-radius:0 0 26px 26px;display:flex;align-items:center;gap:10px}
+.hd h1,.hd h2{font-size:18px;margin:0;flex:1}.ds{width:40px;height:40px;border-radius:50%;background:#FFC64B;color:#0B1B34;display:flex;align-items:center;justify-content:center;font-weight:700}
+.pill{font-size:12px;border:1px solid #fff4;border-radius:20px;padding:3px 10px}
+details,article,.card,.box,p.box{background:#fffd;border:1px solid #BBD6F5;border-radius:16px;box-shadow:0 3px 10px #0b1b3414;padding:12px;margin:8px 0}
+button,.btn{background:#FFC64B;color:#0B1B34;border-radius:12px}a,.link{color:#1769C2}.err{color:#B91C1C}
+input,select,textarea{background:#fff;color:#0B1B34;border-color:#BBD6F5;border-radius:12px;color-scheme:light}
+#grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}#grid details{margin:0;min-width:0}#grid details[open],#grid details.off{grid-column:1/-1}#grid [hidden]{display:none}
+summary{list-style:none;font-size:13px}summary .ic{display:block;font-size:28px}summary .link{display:table;background:#FFE4A8;color:#0B1B34;border-radius:20px;padding:1px 9px}
+.chip{display:inline-block;background:#DFE9F7;border-radius:20px;padding:4px 10px;font-size:12px;margin:0 4px 6px 0}
+.promo{background:linear-gradient(120deg,#0B1B34 65%,#FFC64B);color:#fff;border-radius:18px;padding:16px}
+.tabs{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:536px;margin:auto;display:flex;background:#fffe;border:1px solid #BBD6F5;border-radius:40px;padding:6px;z-index:5;box-shadow:0 6px 20px #0b1b3430}
+.tabs button{flex:1;background:none;margin:0;font-size:12px}.tabs button.on,.seg button.on{background:#FFE4A8}
+.bar{position:sticky;bottom:84px;background:#fff;border:1px solid #BBD6F5;border-radius:18px;padding:10px;z-index:3}.bar p{margin:0 0 6px}.bar button{width:100%}
+.seg{display:flex;gap:4px;margin-bottom:12px}.seg button{flex:1;background:#DFE9F7;margin:0}
+.step{display:flex;gap:8px}.step button{margin:0}.step input{margin:0;text-align:center}
+input[name=urgent]{appearance:none;width:44px;height:24px;border-radius:20px;background:#CBD5E1;vertical-align:middle;padding:0}input[name=urgent]:checked{background:#FFC64B}
+.prog{height:6px;border-radius:6px;background:#E2E8F0;margin-top:8px}.prog i{display:block;height:6px;border-radius:6px;background:#1769C2}
+#qr{margin:auto;border-radius:14px;box-shadow:0 4px 16px #0002}.hero{background:#0B1B34;color:#fff;text-align:center;margin:0 -14px;padding:60px 16px 30px}.hero .ds{width:120px;height:120px;font-size:50px;margin:auto}.sheet{text-align:center}.sheet button{width:100%;margin:8px 0}.sheet .guest{background:#fff;border:2px solid #FFC64B}
+</style>
+<script>
+let bag = null, filter = 'All'
+const guest = () => sessionStorage.getItem('guest')
+const oHome = home, oForm = orderForm, oOrders = orders, oPay = payView
+header = tab => {
+  const H = tab === 'home' ? 'h1' : 'h2', title = { home: 'Digital Service', orders: 'My Orders', profile: 'My Profile' }[tab] || 'Your order'
+  return `<div class="hd"><span class="ds">DS</span><${H}>${title}</${H}><span class="pill">${S.shop_open ? '🟢 Shop open' : '⚪ Shop closed'}</span></div>
+  <div class="tabs">${[['home', '🏠', 'Home'], ['cart', '🛒', 'Cart'], ['orders', '📦', 'Orders'], ['profile', '👤', 'Profile']].map(t => `<button type="button" class="${tab === t[0] || (!tab && t[0] === 'cart') ? 'on' : ''}" onclick="nav('${t[0]}')">${t[1]}<br>${t[2]}</button>`).join('')}</div>`
+}
+bottom = () => ''
+function nav(t) {
+  if (document.getElementById('f')) { if (t === 'cart') return; bag = [...app.childNodes] }
+  if (t === 'home') return home()
+  if (t === 'cart') {
+    if (bag) { app.replaceChildren(...bag); bag = null; return }
+    app.innerHTML = header() + '<p class="card">Your cart is empty. Choose a service from Home.</p>'; return
+  }
+  if (!user || t === 'profile') return profile()
+  orders()
+}
+const icon = n => [[/cover/i, '📘'], [/poster/i, '🖼️'], [/note/i, '📝'], [/chart/i, '📊'], [/thumb/i, '▶️'], [/print/i, '🖨️'], [/banner/i, '🏪']].find(x => x[0].test(n))?.[1] || '✨'
+home = () => {
+  if (!user && !guest()) {
+    app.innerHTML = `<div class="hero"><div class="ds">DS</div><h1>Digital Service</h1><span class="pill">${S.shop_open ? '🟢 Shop open' : '⚪ Shop closed'}</span><p>Design &amp; Print, Made Easy</p></div>
+    <div class="card sheet"><h2>Welcome!</h2><p>Sign in to order &amp; track easily</p><button onclick="signIn()">Continue with Google</button><button class="guest" onclick="sessionStorage.setItem('guest', 1); home()">Browse as Guest</button></div>`
+    return
+  }
+  oHome()
+  app.querySelector('h1:not(.hd h1)')?.remove()
+  const all = [...app.querySelectorAll('details[data-n]')]
+  if (!all.length) return
+  const grid = document.createElement('div'); grid.id = 'grid'
+  all[0].before(grid)
+  all.forEach(d => {
+    d.querySelector('summary').insertAdjacentHTML('afterbegin', `<span class="ic">${icon(d.dataset.n)}</span>`)
+    if (d.querySelector('summary .tag')) d.classList.add('off')
+    grid.append(d)
+  })
+  if (!S.banner) app.querySelector('input[type=search]').insertAdjacentHTML('afterend', '<div class="promo"><b>Urgent 1–2 days</b><br>Covers, posters &amp; notes</div>')
+  grid.insertAdjacentHTML('beforebegin', `<p><span class="chip">⚡ Fast 1–2 days</span>${S.upi_on ? '<span class="chip">🔒 Safe UPI</span>' : ''}${S.cod_on ? '<span class="chip">💵 COD</span>' : ''}</p><h3>Services</h3>`)
+}
+orderForm = i => {
+  oForm(i)
+  const form = document.getElementById('f')
+  if (!form) return
+  bag = null
+  const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })) }
+  const btn = (text, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = fn; return b }
+  const q = form.elements.quality, seg = document.createElement('div'); seg.className = 'seg'
+  const opts = [['standard', 'Standard'], ['premium', 'Premium +₹30']].map(([v, t]) => btn(t, e => { set(q, v); opts.forEach(b => b.classList.toggle('on', b === e.target)) }))
+  opts[0].className = 'on'; seg.append(...opts); q.parentElement.hidden = true; q.parentElement.before(seg)
+  const n = form.elements.qty, step = document.createElement('div'); step.className = 'step'
+  n.before(step); step.append(btn('−', () => set(n, Math.max(1, +n.value - 1))), n, btn('+', () => set(n, Math.min(50, +n.value + 1))))
+  const bar = document.createElement('div'); bar.className = 'bar'
+  bar.append(document.getElementById('tot'), form.querySelector('button:not([type])'))
+  form.append(bar)
+}
+payView = (box, ...rest) => {
+  oPay(box, ...rest)
+  box.insertAdjacentHTML('afterbegin', '<p class="chip">1. Details • <b>2. Pay</b> • 3. Done</p>')
+}
+const groups = () => {
+  document.querySelectorAll('article').forEach(a => {
+    const key = Object.keys(words).find(k => words[k] === a.querySelector('.tag').textContent)
+    const done = ['delivered', 'cancelled'].includes(key)
+    a.hidden = filter !== 'All' && (filter === 'Done') !== done
+    const w = { pending: 20, payment_verified: 40, in_progress: 55, assigned: 65, picked_up: 75, out_for_delivery: 90, delivered: 100 }[key]
+    if (w && !a.querySelector('.prog')) a.insertAdjacentHTML('beforeend', `<div class="prog"><i style="width:${w}%"></i></div>`)
+  })
+  document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.textContent === filter))
+}
+orders = async quiet => {
+  await oOrders(quiet)
+  const mark = document.getElementById('ol')
+  if (!mark) return
+  if (!app.querySelector('.seg')) mark.insertAdjacentHTML('beforebegin', `<div class="seg">${['All', 'Active', 'Done'].map(t => `<button onclick="filter = '${t}'; groups()">${t}</button>`).join('')}</div>`)
+  groups()
+}
+async function profile() {
+  const wa = S.whatsapp ? `<a href="https://wa.me/${esc(S.whatsapp.replace(/\D/g, ''))}">WhatsApp</a> ` : ''
+  const ig = S.instagram ? `<a href="https://instagram.com/${esc(S.instagram.replace('@', ''))}">Instagram</a>` : ''
+  app.innerHTML = header('profile') + (user
+    ? `<div class="card"><b>${esc(user.user_metadata?.full_name || 'Customer')}</b><br>${esc(user.email)}</div><div class="card" id="st">Loading…</div>${bell()}`
+    : '<div class="card"><button onclick="signIn()">Sign in with Google</button></div>') +
+    `<div class="card">🕒 Shop is ${S.shop_open ? 'open' : 'closed'}<br>🚚 Delivery 3–4 days, urgent 1–2 days</div><div class="card">🎧 Support: ${wa}${ig || (wa ? '' : 'Ask in the shop')}</div>${user ? '<button onclick="signOut()">Sign out</button>' : ''}`
+  if (!user) return
+  const { data } = await db.from('orders').select('status').eq('customer_id', user.id)
+  const el = document.getElementById('st')
+  if (el) el.textContent = data ? `Orders: ${data.length} • Active: ${data.filter(o => !['delivered', 'cancelled'].includes(o.status)).length}` : 'Couldn’t load orders'
+}
+</script>
+<script>if ('serviceWorker' in navigator && !NATIVE) navigator.serviceWorker.register('/sw.js')</script></body></html>
