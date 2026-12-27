@@ -100,7 +100,7 @@ function orderForm(i) {
   ${modes.map((m, n) => `<p><label><input type="radio" name="mode" value="${m[0]}" ${n ? '' : 'checked'}>${m[1]}</label></p>`).join('')}
   ${S.cod_fee ? `<p>Cash on delivery adds ₹${S.cod_fee}.</p>` : ''}
   <p>🚚 Estimated delivery: <b id="eta"></b></p>
-  <label>Coupon code<input name="code" autocapitalize="characters"></label><button type="button" id="ap">Apply coupon</button>
+  <div class="card"><b>🏷️ Apply Coupon</b><input name="code" aria-label="Coupon code" placeholder="Enter coupon code" autocapitalize="characters"><button type="button" id="ap">Apply</button><div id="cchip"></div><p class="err" id="ce" role="alert"></p></div><div class="card" id="sumr"></div>
   <p class="box" id="tot"></p><p class="err" id="fe" role="alert"></p><button>Place order</button></form>`
   const total = () => {
     const d = new FormData(f), x = s.variants.find(y => y.id === d.get('v'))
@@ -108,16 +108,26 @@ function orderForm(i) {
     eta.textContent = etaText(d.has('urgent'))
     f.querySelector('button:not([type])').textContent = d.get('mode') === 'upi' ? 'Proceed to UPI Payment' : 'Place order'
     const sum = one * Math.max(1, +d.get('qty') || 1), less = off(sum)
-    tot.textContent = 'Total: ₹' + (sum - less + (d.get('mode') === 'cod' ? S.cod_fee : 0)) + (less ? ` (coupon saved ₹${less})` : coupon ? ` (coupon needs ₹${coupon.min_total} or more)` : '')
+    const fee = d.get('mode') === 'cod' ? S.cod_fee : 0
+    tot.textContent = 'Total: ₹' + (sum - less + fee)
+    sumr.innerHTML = `Original Total: ₹${sum + fee}<br>Discount: -₹${less}<br><b>Final Payable: ₹${sum - less + fee}</b>`
+    cchip.innerHTML = less ? `<span class="chip">✅ ${esc(coupon.code)}: -₹${less}</span><button type="button" id="rm">Remove</button>` : ''
+    ce.textContent = coupon && !less ? `This coupon needs an order of ₹${coupon.min_total} or more` : ''
+    if (less) rm.onclick = () => { coupon = null; f.elements.code.value = ''; total() }
   }
   f.oninput = f.onchange = e => { total(); fe.textContent = ''; if (e.target.name === 'phone') pe.textContent = ''; if (e.target.name === 'code' && coupon) { coupon = null; total() } }
   ap.onclick = async () => {
     const code = f.elements.code.value.trim().toUpperCase()
-    const { data } = await db.rpc('check_coupon', { p_code: code })
+    if (!code) return ce.textContent = 'Enter a coupon code'
+    ap.disabled = true
+    const { data, error } = await db.rpc('check_coupon', { p_code: code })
+    ap.disabled = false
     coupon = data ? { ...data, code } : null
     total()
-    fe.textContent = coupon ? '' : 'This coupon is not valid'
+    if (!coupon) ce.textContent = error ? 'Couldn’t check the coupon. Check your internet.' : 'This coupon is not valid'
   }
+  f.elements.code.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ap.click() } }
+  f.noValidate = true
   total()
   scrollTo(0, 0)
   f.onsubmit = async e => {
@@ -126,6 +136,11 @@ function orderForm(i) {
     fe.textContent = pe.textContent = ''
     if (!/^[6-9][0-9]{9}$/.test(d.get('phone'))) { pe.textContent = 'Enter a valid 10-digit mobile number starting with 6–9'; return f.elements.phone.focus() }
     if (d.get('code').trim() && !coupon) return fe.textContent = 'Tap Apply coupon, or clear the code'
+    if (coupon && ce.textContent) return fe.textContent = 'Remove the coupon, or increase the quantity'
+    if (!d.get('name').trim()) return fe.textContent = 'Enter your name'
+    if (!d.get('notes').trim()) return fe.textContent = 'Enter the topic and notes'
+    if (!s.digital_only && !d.get('address').trim()) return fe.textContent = 'Enter a delivery address'
+    if (!(+d.get('qty') >= 1 && +d.get('qty') <= 50)) return fe.textContent = 'Quantity must be 1 to 50'
     if (d.get('mode') === 'upi') return toPay(s, d, btn)
     btn.disabled = true
     try {
@@ -189,7 +204,13 @@ async function toPay(s, d, btn) {
     const base = (x.offer_price ?? x.base_price) + (d.has('urgent') ? x.urgent_fee : 0)
     if (base < (S.min_order || 0)) throw Error('Order is below the minimum value')
     if (!form.isConnected) return
+    if (coupon) {
+      const c = await db.rpc('check_coupon', { p_code: coupon.code })
+      if (c.error || !c.data) throw Error('This coupon could not be confirmed. Apply it again or remove it.')
+      coupon = { ...c.data, code: coupon.code }
+    }
     const full = (base + (d.get('quality') === 'premium' ? 30 : 0)) * qty, amount = full - off(full)
+    if (coupon && !off(full)) throw Error('This order is too small for the coupon')
     const box = document.createElement('div')
     form.hidden = true; form.after(box)
     payView(box, amount, 'Digital Service order', async (utr, file) => {
@@ -210,7 +231,7 @@ function payView(box, total, note, send, back) {
   box.innerHTML = `${back ? '<button type="button" id="bk">← Back / Edit order</button>' : ''}<h2>Pay ₹${total}</h2><a class="btn" href="${esc(link)}">Open UPI</a>
   <p>If it doesn’t open, scan this QR from another phone or copy the details.</p><div id="qr" style="background:#fff;padding:12px;width:200px"></div>
   <p>UPI ID: <b>${esc(S.upi_id)}</b></p><button id="c1">Copy ID</button><button id="c2">Copy amount</button>
-  <form id="pf"><label>12-digit UTR number<input name="utr" inputmode="numeric" required></label>
+  <form id="pf" novalidate><label>12-digit UTR number<input name="utr" inputmode="numeric" required></label>
   <label>Payment screenshot<input type="file" name="shot" accept="image/*" required></label><p class="err" id="perr" role="alert"></p><button>Submit Proof</button></form>`
   scrollTo(0, 0)
   new QRCode(qr, { text: link, width: 200, height: 200 })
@@ -221,6 +242,7 @@ function payView(box, total, note, send, back) {
     e.preventDefault()
     const form = e.target, btn = form.querySelector('button'), msg = form.querySelector('.err'), utr = form.elements.utr.value.trim()
     msg.textContent = ''
+    if (!form.elements.shot.files[0]) return msg.textContent = 'Add your payment screenshot'
     if (!/^[0-9]{12}$/.test(utr)) return msg.textContent = 'The UTR must be 12 digits'
     btn.disabled = true; btn.textContent = 'Submitting…'
     if (back) bk.disabled = true
@@ -354,22 +376,17 @@ input[type=file]{border:2px dashed #7FB0EA;border-radius:16px;padding:18px;text-
 [hidden]{display:none!important}.preview{text-align:center}.preview .big{font-size:64px}.hero{border-radius:0 0 34px 34px}.sheet{border-radius:30px;margin-top:-10px}
 </style>
 <script>
-let bag = null, filter = 'All'
+let filter = 'All'
 const guest = () => sessionStorage.getItem('guest')
 const oHome = home, oForm = orderForm, oOrders = orders, oPay = payView
 header = tab => {
   const H = tab === 'home' ? 'h1' : 'h2', title = { home: 'Digital Service', orders: 'My Orders', profile: 'My Profile' }[tab] || 'Order Details'
   return `<div class="hd">${tab ? '<span class="ds">DS</span>' : '<button type="button" class="back" onclick="nav(\'home\')">←</button>'}<${H}>${title}</${H}><span class="pill">${S.shop_open ? '🟢 Shop open' : '⚪ Shop closed'}</span></div>
-  <div class="tabs">${[['home', '🏠', 'Home'], ['cart', '🛒', 'Cart'], ['orders', '📦', 'Orders'], ['profile', '👤', 'Profile']].map(t => `<button type="button" class="${tab === t[0] || (!tab && t[0] === 'cart') ? 'on' : ''}" onclick="nav('${t[0]}')">${tabIcons[t[0]]}<br>${t[2]}</button>`).join('')}</div>`
+  <div class="tabs">${[['home', '🏠', 'Home'], ['orders', '📦', 'Orders'], ['profile', '👤', 'Profile']].map(t => `<button type="button" class="${tab === t[0] ? 'on' : ''}" onclick="nav('${t[0]}')">${tabIcons[t[0]]}<br>${t[2]}</button>`).join('')}</div>`
 }
 bottom = () => ''
 function nav(t) {
-  if (document.getElementById('f')) { if (t === 'cart') return; bag = [...app.childNodes] }
   if (t === 'home') return home()
-  if (t === 'cart') {
-    if (bag) { app.replaceChildren(...bag); bag = null; return }
-    app.innerHTML = header() + '<p class="card">Your cart is empty. Choose a service from Home.</p>'; return
-  }
   if (!user || t === 'profile') return profile()
   orders()
 }
@@ -386,7 +403,7 @@ const art = {
 }
 const icon = n => svg(art[(String(n).toLowerCase().match(/cover|poster|note|chart|thumb|print|banner/) || ['note'])[0]])
 const line = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${d}"/></svg>`
-const tabIcons = { home: line('M3 11l9-8 9 8M5 10v11h14V10'), cart: line('M3 4h2l2 12h11l2-8H6M9 20h.1M17 20h.1'), orders: line('M6 4h12v17H6zM9 9h6M9 13h6M9 17h4'), profile: line('M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-5 15-5 16 0') }
+const tabIcons = { home: line('M3 11l9-8 9 8M5 10v11h14V10'), orders: line('M6 4h12v17H6zM9 9h6M9 13h6M9 17h4'), profile: line('M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-5 15-5 16 0') }
 home = () => {
   if (!user && !guest()) {
     app.innerHTML = `<div class="hero"><div class="ds">DS</div><h1>Digital Service</h1><span class="pill">${S.shop_open ? '🟢 Shop open' : '⚪ Shop closed'}</span><p>Design &amp; Print, Made Easy</p></div>
@@ -416,15 +433,12 @@ orderForm = i => {
   oForm(i)
   const form = document.getElementById('f')
   if (!form) return
-  bag = null
   const s = services[i], el = form.elements
   app.querySelector('h2:not(.hd h2)')?.remove()
   form.insertAdjacentHTML('afterbegin', `<div class="card preview"><div class="big">${icon(s.name)}</div><b>${esc(s.name)}</b><br>${esc(s.description)} ${esc(s.format)}<div class="samples">${s.service_images.filter(x => x.is_active).map(x => `<img src="${esc(pic(x.path))}" alt="Sample">`).join('')}</div></div>`)
   const saved = JSON.parse(localStorage.getItem('me:' + user.id) || '{}')
   for (const k of ['name', 'phone', 'address']) if (el[k] && saved[k]) el[k].value = saved[k]
   form.addEventListener('submit', () => localStorage.setItem('me:' + user.id, JSON.stringify({ name: el.name.value, phone: el.phone.value, address: el.address?.value || saved.address })))
-  const couponRow = () => { const upi = new FormData(form).get('mode') === 'upi'; el.code.parentElement.hidden = document.getElementById('ap').hidden = upi }
-  form.addEventListener('change', couponRow); couponRow()
   const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })) }
   const btn = (text, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = fn; return b }
   const q = form.elements.quality, seg = document.createElement('div'); seg.className = 'seg'
@@ -438,16 +452,6 @@ orderForm = i => {
 }
 payView = (box, ...rest) => {
   oPay(box, ...rest)
-  const form = document.getElementById('f')
-  if (form && box.previousElementSibling === form) {
-    box.insertAdjacentHTML('afterbegin', `<div class="card"><b>🏷️ Apply Coupon</b><input id="pc" placeholder="Enter coupon code" autocapitalize="characters" value="${esc(coupon?.code || '')}"><button type="button" id="pa">Apply</button><div id="pm">${coupon ? '✅ Applied' : ''}</div></div>`)
-    box.querySelector('#pa').onclick = async () => {
-      form.elements.code.value = box.querySelector('#pc').value
-      await document.getElementById('ap').onclick()
-      if (!coupon) return box.querySelector('#pm').textContent = 'This coupon is not valid'
-      box.remove(); form.hidden = false; form.requestSubmit()
-    }
-  }
   box.insertAdjacentHTML('afterbegin', '<p class="chip">1. Details • <b>2. Pay</b> • 3. Done</p>')
 }
 let groups = () => {
@@ -587,5 +591,9 @@ orderForm = i => {
   card.querySelector('button').onclick = () => { card.remove(); label.hidden = false; box.value = ''; box.focus() }
 }
 </script>
+<style>.tabs{background:#fff!important;box-shadow:0 30px 0 14px #EEF3FA,0 -2px 14px #0b1b3422!important}
+body:has(#f) main,body:has(#pf) main{padding-bottom:100px!important}
+body.web:has(#f) .bar{bottom:96px}body.web.typing .bar{position:static}</style>
+<script>if (!NATIVE) document.body.classList.add('web')</script>
 <script>start()
 </script><script>if ('serviceWorker' in navigator && !NATIVE) navigator.serviceWorker.register('/sw.js')</script></body></html>
