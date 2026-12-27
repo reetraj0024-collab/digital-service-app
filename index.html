@@ -450,7 +450,7 @@ payView = (box, ...rest) => {
   }
   box.insertAdjacentHTML('afterbegin', '<p class="chip">1. Details • <b>2. Pay</b> • 3. Done</p>')
 }
-const groups = () => {
+let groups = () => {
   document.querySelectorAll('article').forEach(a => {
     const key = Object.keys(words).find(k => words[k] === a.querySelector('.tag').textContent)
     const done = ['delivered', 'cancelled'].includes(key)
@@ -535,11 +535,56 @@ payView = (box, ...rest) => {
   const two = document.createElement('div'); two.className = 'two'
   wrap.after(two); two.append(box.querySelector('a.btn'), box.querySelector('#c1'))
   box.querySelector('h2').hidden = true
+  const bk = box.querySelector('#bk'); if (bk) box.append(bk)
 }
 groups = () => {
   g2()
   const seg = app.querySelector('.seg'); if (seg) app.querySelector('.hd').append(seg)
   document.querySelectorAll('article').forEach(a => { if (!a.querySelector('.ic')) a.insertAdjacentHTML('afterbegin', `<span class="ic">${icon(a.querySelector('h3').textContent)}</span>`) })
+}
+</script>
+<style>
+article{display:block}article br{display:inline}article>.ic{float:left}article>.ic svg{width:36px;height:36px}article>.tag{float:right}article h3{clear:both;margin:6px 0;padding-top:6px;font-size:16px}article .prog{clear:both}
+.tabs{padding:4px;bottom:calc(8px + env(safe-area-inset-bottom,0px))}.tabs button{padding:6px 2px;line-height:1.3;font-size:11px}
+body:has(#f) .tabs,body:has(#pf) .tabs{display:none}body:has(#f) main,body:has(#pf) main{padding-bottom:30px}.bar{bottom:8px}
+body:has(textarea:focus,input:not([type=checkbox],[type=radio],[type=file]):focus) .tabs{display:none}
+body:has(textarea:focus,input:not([type=checkbox],[type=radio],[type=file]):focus) .bar{position:static}
+#pc{display:inline-block;width:calc(100% - 100px);margin:8px 8px 0 0;vertical-align:middle}#pa{margin:8px 0 0;width:88px;background:#0B1B34;color:#fff;vertical-align:middle}
+#bk{display:block;width:100%;background:none;border:1px solid #BBD6F5;margin:0 0 8px}#qr{width:200px!important}#qr img,#qr canvas{display:block}
+</style>
+<style>
+#ap,#f label:has(input[name=code]),.card:has(#pc){display:none!important}
+body.typing .tabs{display:none!important}body.typing .bar{position:static}
+</style>
+<script>
+const me = () => JSON.parse(localStorage.getItem('me:' + user.id) || '{}')
+const typing = el => el?.matches?.('textarea, input:not([type=checkbox],[type=radio],[type=file])')
+addEventListener('focusin', e => document.body.classList.toggle('typing', typing(e.target)))
+addEventListener('focusout', () => setTimeout(() => document.body.classList.toggle('typing', typing(document.activeElement)), 100))
+const pr3 = profile, f3 = orderForm
+profile = () => {
+  document.body.classList.remove('typing')
+  pr3()
+  if (!user) return
+  const old = [...app.querySelectorAll('.card')].find(c => c.textContent.startsWith('📍'))
+  old.innerHTML = `<b>📍 My address</b><label>Name<input id="mn"></label><label>Mobile number<input id="mp" inputmode="numeric" maxlength="10"></label><label>Address<textarea id="ma"></textarea></label><div class="err" id="me1"></div><button type="button" id="ms">Save address</button>`
+  const saved = me(), [n, ph, ad, msg] = ['mn', 'mp', 'ma', 'me1'].map(id => old.querySelector('#' + id))
+  n.value = saved.name || ''; ph.value = saved.phone || ''; ad.value = saved.address || ''
+  old.querySelector('#ms').onclick = () => {
+    if (ph.value && !/^[6-9][0-9]{9}$/.test(ph.value)) return msg.textContent = 'Enter a valid 10-digit mobile number starting with 6–9'
+    localStorage.setItem('me:' + user.id, JSON.stringify({ name: n.value.trim(), phone: ph.value, address: ad.value.trim() }))
+    msg.textContent = ''; old.querySelector('#ms').textContent = 'Saved ✅'
+  }
+}
+orderForm = i => {
+  f3(i)
+  const form = document.getElementById('f'), box = form?.elements.address
+  if (!box || !me().address) return
+  const label = box.closest('label'), card = document.createElement('div')
+  card.className = 'card'
+  card.innerHTML = `<b>📍 Deliver to</b><br>${esc(box.value)}<br><button type="button">Change / new address</button>`
+  label.before(card); label.hidden = true
+  card.querySelector('button').onclick = () => { card.remove(); label.hidden = false; box.value = ''; box.focus() }
 }
 </script>
 <script>start()
