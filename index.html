@@ -55,9 +55,9 @@ async function upload(bucket, file) {
   if (error) throw error
   return path
 }
-const header = tab => `<p>${S.shop_open ? '🟢 Shop open' : '⚪ Shop closed'}</p><nav>
+let header = tab => `<p>${S.shop_open ? '🟢 Shop open' : '⚪ Shop closed'}</p><nav>
   <button class="${tab === 'home' ? 'on' : ''}" onclick="home()">🏠 Services</button>${user ? `<button class="${tab === 'orders' ? 'on' : ''}" onclick="orders()">📦 My orders</button>` : '<button onclick="signIn()">Sign in with Google</button>'}</nav>`
-const bottom = () => user ? '<p>' + bell() + '<button onclick="signOut()">Sign out</button></p>' : ''
+let bottom = () => user ? '<p>' + bell() + '<button onclick="signOut()">Sign out</button></p>' : ''
 const words = { pending: '🆕 Order placed', payment_verified: '✅ Payment verified', in_progress: '🎨 In progress', assigned: '🛵 Rider assigned', picked_up: '📦 Picked up', out_for_delivery: '🚚 Out for delivery', delivered: '✔️ Delivered', cancelled: '❌ Cancelled', unpaid: 'Not paid', submitted: 'Being checked', paid: 'Paid', rejected: 'Rejected, pay again' }
 
 const blocked = s => ({ out: 'Out of stock', na: 'Not available' })[s.stock]
@@ -207,11 +207,11 @@ async function toPay(s, d, btn) {
 
 function payView(box, total, note, send, back) {
   const link = `upi://pay?pa=${S.upi_id}&pn=${encodeURIComponent(S.payee_name || '')}&am=${total}&cu=INR&tn=${encodeURIComponent(note)}`
-  box.innerHTML = `${back ? '<button type="button" id="bk">← Back / Edit order</button>' : ''}<h2>Pay ₹${total}</h2><a class="btn" href="${esc(link)}">Open UPI app</a>
+  box.innerHTML = `${back ? '<button type="button" id="bk">← Back / Edit order</button>' : ''}<h2>Pay ₹${total}</h2><a class="btn" href="${esc(link)}">Open UPI</a>
   <p>If it doesn’t open, scan this QR from another phone or copy the details.</p><div id="qr" style="background:#fff;padding:12px;width:200px"></div>
-  <p>UPI ID: <b>${esc(S.upi_id)}</b></p><button id="c1">Copy UPI ID</button><button id="c2">Copy amount</button>
+  <p>UPI ID: <b>${esc(S.upi_id)}</b></p><button id="c1">Copy ID</button><button id="c2">Copy amount</button>
   <form id="pf"><label>12-digit UTR number<input name="utr" inputmode="numeric" required></label>
-  <label>Payment screenshot<input type="file" name="shot" accept="image/*" required></label><p class="err" id="perr" role="alert"></p><button>Submit payment proof</button></form>`
+  <label>Payment screenshot<input type="file" name="shot" accept="image/*" required></label><p class="err" id="perr" role="alert"></p><button>Submit Proof</button></form>`
   scrollTo(0, 0)
   new QRCode(qr, { text: link, width: 200, height: 200 })
   c1.onclick = () => navigator.clipboard.writeText(S.upi_id)
@@ -227,7 +227,7 @@ function payView(box, total, note, send, back) {
     try {
       await send(utr, form.elements.shot.files[0])
       if (form.isConnected) orders()
-    } catch (err) { msg.textContent = err.message; btn.disabled = false; btn.textContent = 'Submit payment proof'; if (back) bk.disabled = false }
+    } catch (err) { msg.textContent = err.message; btn.disabled = false; btn.textContent = 'Submit Proof'; if (back) bk.disabled = false }
   }
 }
 
@@ -327,7 +327,6 @@ if (NATIVE) {
   })
   CAP.App.addListener('backButton', () => document.querySelector('h1') ? CAP.App.exitApp() : home())
 }
-start()
 setInterval(() => { if (!document.hidden && document.getElementById('ol')) orders(true) }, 20000)
 </script><style>
 html,html body{background:#EEF3FA!important;color:#0B1B34}main{padding:0 14px 190px}
@@ -349,15 +348,19 @@ summary{list-style:none;font-size:13px}summary .ic{display:block;font-size:28px}
 input[name=urgent]{appearance:none;width:44px;height:24px;border-radius:20px;background:#CBD5E1;vertical-align:middle;padding:0}input[name=urgent]:checked{background:#FFC64B}
 .prog{height:6px;border-radius:6px;background:#E2E8F0;margin-top:8px}.prog i{display:block;height:6px;border-radius:6px;background:#1769C2}
 #qr{margin:auto;border-radius:14px;box-shadow:0 4px 16px #0002}.hero{background:#0B1B34;color:#fff;text-align:center;margin:0 -14px;padding:60px 16px 30px}.hero .ds{width:120px;height:120px;font-size:50px;margin:auto}.sheet{text-align:center}.sheet button{width:100%;margin:8px 0}.sheet .guest{background:#fff;border:2px solid #FFC64B}
+.hd{flex-wrap:wrap}.hd input[type=search]{background:#fff;color:#0B1B34;border-radius:30px;margin:6px 0 0;width:100%}.back{margin:0;background:none;color:#fff;font-size:22px;padding:0 4px}
+input[name=urgent]{display:inline-block;width:46px;height:26px;border:0;margin:0 10px 0 0;position:relative}input[name=urgent]::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s}input[name=urgent]:checked::after{left:23px}
+input[type=file]{border:2px dashed #7FB0EA;border-radius:16px;padding:18px;text-align:center}input::file-selector-button{background:#FFE4A8;border:0;border-radius:10px;padding:8px 12px;margin-right:8px}
+[hidden]{display:none!important}.preview{text-align:center}.preview .big{font-size:64px}.hero{border-radius:0 0 34px 34px}.sheet{border-radius:30px;margin-top:-10px}
 </style>
 <script>
 let bag = null, filter = 'All'
 const guest = () => sessionStorage.getItem('guest')
 const oHome = home, oForm = orderForm, oOrders = orders, oPay = payView
 header = tab => {
-  const H = tab === 'home' ? 'h1' : 'h2', title = { home: 'Digital Service', orders: 'My Orders', profile: 'My Profile' }[tab] || 'Your order'
-  return `<div class="hd"><span class="ds">DS</span><${H}>${title}</${H}><span class="pill">${S.shop_open ? '🟢 Shop open' : '⚪ Shop closed'}</span></div>
-  <div class="tabs">${[['home', '🏠', 'Home'], ['cart', '🛒', 'Cart'], ['orders', '📦', 'Orders'], ['profile', '👤', 'Profile']].map(t => `<button type="button" class="${tab === t[0] || (!tab && t[0] === 'cart') ? 'on' : ''}" onclick="nav('${t[0]}')">${t[1]}<br>${t[2]}</button>`).join('')}</div>`
+  const H = tab === 'home' ? 'h1' : 'h2', title = { home: 'Digital Service', orders: 'My Orders', profile: 'My Profile' }[tab] || 'Order Details'
+  return `<div class="hd">${tab ? '<span class="ds">DS</span>' : '<button type="button" class="back" onclick="nav(\'home\')">←</button>'}<${H}>${title}</${H}><span class="pill">${S.shop_open ? '🟢 Shop open' : '⚪ Shop closed'}</span></div>
+  <div class="tabs">${[['home', '🏠', 'Home'], ['cart', '🛒', 'Cart'], ['orders', '📦', 'Orders'], ['profile', '👤', 'Profile']].map(t => `<button type="button" class="${tab === t[0] || (!tab && t[0] === 'cart') ? 'on' : ''}" onclick="nav('${t[0]}')">${tabIcons[t[0]]}<br>${t[2]}</button>`).join('')}</div>`
 }
 bottom = () => ''
 function nav(t) {
@@ -370,15 +373,29 @@ function nav(t) {
   if (!user || t === 'profile') return profile()
   orders()
 }
-const icon = n => [[/cover/i, '📘'], [/poster/i, '🖼️'], [/note/i, '📝'], [/chart/i, '📊'], [/thumb/i, '▶️'], [/print/i, '🖨️'], [/banner/i, '🏪']].find(x => x[0].test(n))?.[1] || '✨'
+const svg = d => `<svg viewBox="0 0 32 32" fill="#DCEBFB" stroke="#1B3A66" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${d}</svg>`
+const doc = '<path d="M7 3h13l6 6v20H7z"/><path d="M20 3v6h6" fill="none"/>'
+const art = {
+  cover: doc + '<path d="M7 29V15l12 14z" fill="#3D6591"/><circle cx="20" cy="19" r="4" fill="#FFC64B"/>',
+  poster: doc + '<path d="M10 24l5-8 4 5 2-3 3 6z" fill="#3D6591"/><circle cx="20" cy="13" r="2" fill="#FFC64B"/>',
+  note: doc + '<path d="M11 13h11M11 17h11M11 21h7" fill="none"/>',
+  chart: '<path d="M4 6h24v17H4z"/><path d="M16 3v3M11 29l3-6M21 29l-3-6" fill="none"/><path d="M10 19v-5M16 19v-9M22 19v-7" fill="none"/>',
+  thumb: '<rect x="3" y="7" width="26" height="18" rx="3"/><path d="M13 12l8 4-8 4z" fill="#FFC64B"/>',
+  print: '<path d="M9 12V4h14v8"/><rect x="4" y="12" width="24" height="12" rx="3"/><path d="M9 20h14v9H9z" fill="#fff"/>',
+  banner: '<path d="M5 8h22v18H5z"/><path d="M5 8h22v6H5z" fill="#FFC64B"/>'
+}
+const icon = n => svg(art[(String(n).toLowerCase().match(/cover|poster|note|chart|thumb|print|banner/) || ['note'])[0]])
+const line = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${d}"/></svg>`
+const tabIcons = { home: line('M3 11l9-8 9 8M5 10v11h14V10'), cart: line('M3 4h2l2 12h11l2-8H6M9 20h.1M17 20h.1'), orders: line('M6 4h12v17H6zM9 9h6M9 13h6M9 17h4'), profile: line('M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-5 15-5 16 0') }
 home = () => {
   if (!user && !guest()) {
     app.innerHTML = `<div class="hero"><div class="ds">DS</div><h1>Digital Service</h1><span class="pill">${S.shop_open ? '🟢 Shop open' : '⚪ Shop closed'}</span><p>Design &amp; Print, Made Easy</p></div>
-    <div class="card sheet"><h2>Welcome!</h2><p>Sign in to order &amp; track easily</p><button onclick="signIn()">Continue with Google</button><button class="guest" onclick="sessionStorage.setItem('guest', 1); home()">Browse as Guest</button></div>`
+    <div class="card sheet"><h2>Welcome!</h2><p>Sign in to order &amp; track easily</p><button onclick="signIn()">Continue with Google</button><button class="guest" onclick="sessionStorage.setItem('guest', 1); home()">Browse as Guest</button><p><span class="chip">⚡ Fast 1-2 Days</span><span class="chip">🔒 Safe UPI</span><span class="chip">💵 COD</span></p></div>`
     return
   }
   oHome()
   app.querySelector('h1:not(.hd h1)')?.remove()
+  app.querySelector('.hd').append(app.querySelector('input[type=search]'))
   const all = [...app.querySelectorAll('details[data-n]')]
   if (!all.length) return
   const grid = document.createElement('div'); grid.id = 'grid'
@@ -386,9 +403,13 @@ home = () => {
   all.forEach(d => {
     d.querySelector('summary').insertAdjacentHTML('afterbegin', `<span class="ic">${icon(d.dataset.n)}</span>`)
     if (d.querySelector('summary .tag')) d.classList.add('off')
+    const price = d.querySelector('summary .link')
+    price.textContent = price.textContent.replace('from ', '') + '+'
+    const i = services.findIndex(x => String(x.id) === d.dataset.id)
+    d.querySelector('summary').onclick = e => { if (user && S.shop_open && !blocked(services[i])) { e.preventDefault(); orderForm(i) } }
     grid.append(d)
   })
-  if (!S.banner) app.querySelector('input[type=search]').insertAdjacentHTML('afterend', '<div class="promo"><b>Urgent 1–2 days</b><br>Covers, posters &amp; notes</div>')
+  if (!S.banner) grid.insertAdjacentHTML('beforebegin', '<div class="promo"><b>Urgent 1–2 days</b><br>Covers, posters &amp; notes</div>')
   grid.insertAdjacentHTML('beforebegin', `<p><span class="chip">⚡ Fast 1–2 days</span>${S.upi_on ? '<span class="chip">🔒 Safe UPI</span>' : ''}${S.cod_on ? '<span class="chip">💵 COD</span>' : ''}</p><h3>Services</h3>`)
 }
 orderForm = i => {
@@ -396,6 +417,14 @@ orderForm = i => {
   const form = document.getElementById('f')
   if (!form) return
   bag = null
+  const s = services[i], el = form.elements
+  app.querySelector('h2:not(.hd h2)')?.remove()
+  form.insertAdjacentHTML('afterbegin', `<div class="card preview"><div class="big">${icon(s.name)}</div><b>${esc(s.name)}</b><br>${esc(s.description)} ${esc(s.format)}<div class="samples">${s.service_images.filter(x => x.is_active).map(x => `<img src="${esc(pic(x.path))}" alt="Sample">`).join('')}</div></div>`)
+  const saved = JSON.parse(localStorage.getItem('me:' + user.id) || '{}')
+  for (const k of ['name', 'phone', 'address']) if (el[k] && saved[k]) el[k].value = saved[k]
+  form.addEventListener('submit', () => localStorage.setItem('me:' + user.id, JSON.stringify({ name: el.name.value, phone: el.phone.value, address: el.address?.value || saved.address })))
+  const couponRow = () => { const upi = new FormData(form).get('mode') === 'upi'; el.code.parentElement.hidden = document.getElementById('ap').hidden = upi }
+  form.addEventListener('change', couponRow); couponRow()
   const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })) }
   const btn = (text, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.onclick = fn; return b }
   const q = form.elements.quality, seg = document.createElement('div'); seg.className = 'seg'
@@ -409,6 +438,16 @@ orderForm = i => {
 }
 payView = (box, ...rest) => {
   oPay(box, ...rest)
+  const form = document.getElementById('f')
+  if (form && box.previousElementSibling === form) {
+    box.insertAdjacentHTML('afterbegin', `<div class="card"><b>🏷️ Apply Coupon</b><input id="pc" placeholder="Enter coupon code" autocapitalize="characters" value="${esc(coupon?.code || '')}"><button type="button" id="pa">Apply</button><div id="pm">${coupon ? '✅ Applied' : ''}</div></div>`)
+    box.querySelector('#pa').onclick = async () => {
+      form.elements.code.value = box.querySelector('#pc').value
+      await document.getElementById('ap').onclick()
+      if (!coupon) return box.querySelector('#pm').textContent = 'This coupon is not valid'
+      box.remove(); form.hidden = false; form.requestSubmit()
+    }
+  }
   box.insertAdjacentHTML('afterbegin', '<p class="chip">1. Details • <b>2. Pay</b> • 3. Done</p>')
 }
 const groups = () => {
@@ -434,11 +473,74 @@ async function profile() {
   app.innerHTML = header('profile') + (user
     ? `<div class="card"><b>${esc(user.user_metadata?.full_name || 'Customer')}</b><br>${esc(user.email)}</div><div class="card" id="st">Loading…</div>${bell()}`
     : '<div class="card"><button onclick="signIn()">Sign in with Google</button></div>') +
-    `<div class="card">🕒 Shop is ${S.shop_open ? 'open' : 'closed'}<br>🚚 Delivery 3–4 days, urgent 1–2 days</div><div class="card">🎧 Support: ${wa}${ig || (wa ? '' : 'Ask in the shop')}</div>${user ? '<button onclick="signOut()">Sign out</button>' : ''}`
+    `<div class="card">📍 Saved address: ${esc(JSON.parse(localStorage.getItem('me:' + user?.id) || '{}').address || 'None yet')}</div><div class="card">🕒 Shop is ${S.shop_open ? 'open' : 'closed'}<br>🚚 Delivery 3–4 days, urgent 1–2 days</div><div class="card">🎧 Support: ${wa}${ig || (wa ? '' : 'Ask in the shop')}</div>${user ? '<button onclick="signOut()">Sign out</button>' : ''}`
   if (!user) return
   const { data } = await db.from('orders').select('status').eq('customer_id', user.id)
   const el = document.getElementById('st')
   if (el) el.textContent = data ? `Orders: ${data.length} • Active: ${data.filter(o => !['delivered', 'cancelled'].includes(o.status)).length}` : 'Couldn’t load orders'
 }
 </script>
-<script>if ('serviceWorker' in navigator && !NATIVE) navigator.serviceWorker.register('/sw.js')</script></body></html>
+<style>
+svg{width:22px;height:22px}.ic svg{width:40px;height:40px}.big svg{width:130px;height:130px}
+.hd{border-radius:0;padding-bottom:36px;position:relative;margin-bottom:0}.hd::after{content:"";position:absolute;left:0;right:0;bottom:0;height:20px;background:#EEF3FA;border-radius:22px 22px 0 0}
+.hd:has(h1){border-radius:0 0 26px 26px;padding-bottom:16px;margin-bottom:12px}.hd:has(h1)::after{display:none}.hd h2{text-align:center}
+#grid summary{display:grid;grid-template-columns:40px 1fr;column-gap:8px;align-items:center;font-weight:700;line-height:1.3}#grid summary .ic{grid-row:1/span 3}#grid summary .link{justify-self:start;margin:2px 0}
+.promo{position:relative}.promo button{display:block;margin:10px 0 0;border-radius:30px;padding:5px 14px}.dots{text-align:center;color:#C5D3E8;letter-spacing:4px}.dots b{color:#FFC64B}
+.preview .big{background:#E4EFFC;border-radius:14px;padding:14px;margin-bottom:8px}
+.row{display:flex;justify-content:space-between;align-items:center;background:#fff;border:1px solid #BBD6F5;border-radius:16px;padding:8px 12px;margin:0 0 10px}.row p{margin:0}.row .step{align-items:center}.row .step input{width:52px;border:0}.row .step button{background:#E7EEF8;width:36px}
+.row input[name=urgent]{margin:0}.seg{background:#DFE9F7;border-radius:30px;padding:4px}.seg button{border-radius:30px;background:none}.seg button.on{background:#fff;border:2px solid #FFC64B}
+.bar{display:flex;align-items:center;gap:10px}.bar p{flex:1;margin:0;border:0;box-shadow:none;font-weight:700;font-size:18px;padding:0}.bar button{width:auto;margin:0}
+.tabs button{color:#52647F}.tabs button.on{color:#B7791F;border-radius:30px}
+.qrcard{background:#fff;border:2px solid #BBD6F5;border-radius:20px;padding:16px;width:max-content;margin:0 auto 12px;text-align:center}.two{display:flex;gap:8px}.two>*{flex:1;margin:0;text-align:center}
+.two .btn{background:#0B1B34;color:#fff}.two button,#c2{background:#fff;border:1px solid #BBD6F5}#pf button{width:100%;padding:14px}
+.hd .seg{width:100%;background:#1D2F4F;margin:0}.hd .seg button{color:#fff}.hd .seg button.on{color:#0B1B34;border:0}
+article{display:grid;grid-template-columns:44px 1fr;column-gap:10px}article>*{grid-column:2}article>.ic{grid-column:1;grid-row:1/span 3}article .tag{justify-self:end;font-size:11px;background:#DCEBFB}article h3{margin:2px 0}article br{display:none}article .prog,article .box{grid-column:1/-1}
+.tiles span{position:absolute;width:58px;height:58px;border-radius:14px;background:#ffffffd0;display:flex;align-items:center;justify-content:center}.tiles svg{width:40px;height:40px}
+.tiles span:nth-child(1){left:12%;top:40px;transform:rotate(-9deg)}.tiles span:nth-child(2){right:12%;top:40px;transform:rotate(9deg)}.tiles span:nth-child(3){left:8%;top:130px;transform:rotate(7deg)}.tiles span:nth-child(4){right:8%;top:130px;transform:rotate(-7deg)}
+.hero{position:relative}.hero .ds{box-shadow:0 0 0 30px #ffffff0c,0 0 60px 30px #FFC64B44}
+.sheet{border-radius:30px 30px 0 0;margin:-10px -14px 0;padding:24px}.sheet button{background:#fff;border:2px solid #BBD6F5;padding:14px}.sheet .guest{border-color:#FFC64B}
+.avatar{width:100%;text-align:center}.avatar svg{width:64px;height:64px;background:#DCEBFB;color:#1B3A66;border-radius:50%;padding:6px}
+</style>
+<script>
+const h2 = header, f2 = orderForm, p2 = payView, g2 = groups, pr2 = profile, hm2 = home
+header = tab => tab === 'profile' ? h2(tab).replace('<span class="ds">DS</span>', `<div class="avatar">${tabIcons.profile}</div>`) : h2(tab)
+home = () => {
+  hm2()
+  const hero = app.querySelector('.hero')
+  if (hero) return hero.insertAdjacentHTML('afterbegin', `<div class="tiles">${['cover', 'poster', 'note', 'chart'].map(n => `<span>${icon(n)}</span>`).join('')}</div>`)
+  const promo = app.querySelector('.promo')
+  if (promo) {
+    promo.insertAdjacentHTML('beforeend', `<button type="button" onclick="document.getElementById('grid').scrollIntoView()">Order Now</button>`)
+    promo.insertAdjacentHTML('afterend', '<div class="dots"><b>▬</b>••</div>')
+  }
+}
+orderForm = i => {
+  f2(i)
+  const form = document.getElementById('f')
+  if (!form) return
+  const card = form.querySelector('.preview'), seg = form.querySelector('.seg'), qty = form.elements.qty, urgent = form.elements.urgent
+  card.querySelector('.big').innerHTML = icon(services[i].name)
+  const qLabel = qty.closest('label'), uRow = urgent.closest('p'), uLabel = urgent.closest('label')
+  const qRow = document.createElement('div'); qRow.className = 'row'
+  qRow.append('Quantity', qty.parentElement); qLabel.remove()
+  uRow.className = 'row'; uRow.replaceChildren('⚡ Urgent', urgent); uLabel.remove?.()
+  card.after(seg, qRow, uRow)
+  form.elements.notes.placeholder = 'Add notes / instructions...'
+}
+payView = (box, ...rest) => {
+  p2(box, ...rest)
+  const h = app.querySelector('.hd h2'); if (h) h.textContent = 'Pay & Verify'
+  const qr = box.querySelector('#qr'), wrap = document.createElement('div'); wrap.className = 'qrcard'
+  qr.before(wrap); wrap.append(qr, `Scan to ${box.querySelector('h2').textContent}`)
+  const two = document.createElement('div'); two.className = 'two'
+  wrap.after(two); two.append(box.querySelector('a.btn'), box.querySelector('#c1'))
+  box.querySelector('h2').hidden = true
+}
+groups = () => {
+  g2()
+  const seg = app.querySelector('.seg'); if (seg) app.querySelector('.hd').append(seg)
+  document.querySelectorAll('article').forEach(a => { if (!a.querySelector('.ic')) a.insertAdjacentHTML('afterbegin', `<span class="ic">${icon(a.querySelector('h3').textContent)}</span>`) })
+}
+</script>
+<script>start()
+</script><script>if ('serviceWorker' in navigator && !NATIVE) navigator.serviceWorker.register('/sw.js')</script></body></html>
